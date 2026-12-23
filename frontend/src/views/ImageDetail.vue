@@ -116,12 +116,18 @@ const formats = computed(() => {
 })
 watch(
   () => route.params.id,
-  async (id) => {
+  async (id, previous, onCleanup) => {
     if (props.items.length || !id) return
+    single.value = null
+    error.value = ''
+    zoom.value = 100
+    const ctrl = new AbortController()
+    onCleanup(() => ctrl.abort())
     try {
-      single.value = await api.get('/files/' + id)
+      const current = await api.get('/files/' + id, { signal: ctrl.signal })
+      if (!ctrl.signal.aborted) single.value = current
     } catch (e) {
-      error.value = e.error || t('detail.notFound')
+      if (!ctrl.signal.aborted) error.value = e.error || t('detail.notFound')
     }
   },
   { immediate: true },

@@ -216,13 +216,26 @@ export async function upload(ctx) {
     if (useTG) {
       const form = new FormData()
       form.set('chat_id', conf.tg_chat_id)
+      // Otherwise Telegram can turn a WebP into a sticker instead of a document.
+      form.set('disable_content_type_detection', 'true')
       form.set('document', file, file.name)
       try {
         const result = await tg(conf.tg_bot_token, 'sendDocument', form)
         tgId = result?.document?.file_id || ''
         thumbnailId = result?.document?.thumbnail?.file_id || ''
-        if (result?.chat?.id && result.message_id)
+        if (result?.chat?.id && result.message_id) {
           messagePath = `tg-msg:${result.chat.id}:${result.message_id}:${thumbnailId}`
+          if (!tgId) {
+            // Never leave a converted message behind when this upload cannot be indexed.
+            const target = new URLSearchParams({
+              chat_id: result.chat.id,
+              message_id: result.message_id,
+            })
+            await tg(conf.tg_bot_token, 'deleteMessage', target).catch(() => {
+              console.warn('Could not remove converted Telegram upload', result.message_id)
+            })
+          }
+        }
       } catch (e) {
         if (!env.local) throw e
       }

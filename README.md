@@ -23,7 +23,7 @@ npm start --prefix backend
 
 打开 [本机图库](http://127.0.0.1:3000/) 或 [管理员登录](http://127.0.0.1:3000/#/login)。默认账号是 `admin`。首次新建本地账号时，如果未设置 `ADMIN_PASSWORD`，终端会显示一次随机密码。请保存密码并在「用户管理」里修改。未设置固定 `JWT_SECRET` 时，重启后需要重新登录。
 
-使用 Release 中的 `cloud-drive-v2.0.0.zip` 时，解压后已有编译好的前端。只需运行 `npm ci --prefix backend --omit=dev` 和 `npm start --prefix backend`。GitHub 自动生成的 Source code 压缩包需要自行构建前端。
+使用 Release 中的 `cloud-drive-v2.0.1.zip` 时，解压后已有编译好的前端。只需运行 `npm ci --prefix backend --omit=dev` 和 `npm start --prefix backend`。GitHub 自动生成的 Source code 压缩包需要自行构建前端。
 
 ## 从上传到分享
 

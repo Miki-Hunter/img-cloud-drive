@@ -13,6 +13,8 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
   }
   const removals = []
   let rejectDelete = true
+  let convertToSticker = false
+  const detectionFlags = []
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: ['index', 'core', 'auth', 'management', 'files'].map((file) => ({
@@ -25,7 +27,14 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
       outboundService: async (req) => {
         const url = new URL(req.url)
         if (url.hostname !== 'api.telegram.org') return new Response(null, { status: 404 })
-        if (url.pathname.endsWith('/sendDocument'))
+        if (url.pathname.endsWith('/sendDocument')) {
+          const data = await req.formData()
+          detectionFlags.push(data.get('disable_content_type_detection'))
+          if (convertToSticker)
+            return Response.json({
+              ok: true,
+              result: { chat: { id: -12345 }, message_id: 68, sticker: { file_id: 'converted' } },
+            })
           return Response.json({
             ok: true,
             result: {
@@ -34,6 +43,7 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
               document: { file_id: 'original', thumbnail: { file_id: 'small' } },
             },
           })
+        }
         if (url.pathname.endsWith('/deleteMessage')) {
           removals.push(Object.fromEntries(await req.formData()))
           return Response.json({ ok: !rejectDelete, result: !rejectDelete })
@@ -134,5 +144,11 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
   await request('/admin/files/' + legacy.id + '?telegram=1', 'DELETE', null, 409)
   await request('/admin/files/' + legacy.id, 'DELETE')
   assert.equal(removals.length, 2)
+  fd.set('files', new Blob(['webp'], { type: 'image/webp' }), 'sample.webp')
+  convertToSticker = true
+  await request('/files/upload', 'POST', fd, 502)
+  assert.deepEqual(removals.at(-1), { chat_id: '-12345', message_id: '68' })
+  assert.ok(detectionFlags.length > 0 && detectionFlags.every((flag) => flag === 'true'))
+  assert.equal((await request('/admin/files')).pagination.total, 0)
   await request('/admin/folders/' + parent.id, 'DELETE')
 })
