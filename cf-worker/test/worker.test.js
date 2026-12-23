@@ -1,0 +1,99 @@
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare'
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+
+test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin calls', async (t) => {
+  const bindings = {
+    ADMIN_PASSWORD: 'first-login',
+    JWT_SECRET: crypto.randomUUID(),
+    TG_BOT_TOKEN: 'fake',
+    TG_CHAT_ID: 'mock',
+  }
+  const mf = new Miniflare(
+    convertV4MiniflareOptions({
+      modules: ['index', 'core', 'auth', 'management', 'files'].map((file) => ({
+        type: 'ESModule',
+        path: 'src/' + file + '.js',
+      })),
+      compatibilityDate: '2026-06-07',
+      d1Databases: ['DB'],
+      bindings,
+      outboundService: async (req) => {
+        const url = new URL(req.url)
+        if (url.hostname !== 'api.telegram.org') return new Response(null, { status: 404 })
+        if (url.pathname.endsWith('/sendDocument'))
+          return Response.json({
+            ok: true,
+            result: { document: { file_id: 'original', thumbnail: { file_id: 'small' } } },
+          })
+        if (url.pathname.endsWith('/getFile'))
+          return Response.json({
+            ok: true,
+            result: { file_path: (await req.formData()).get('file_id') },
+          })
+        return new Response(url.pathname.split('/').at(-1))
+      },
+    }),
+  )
+  t.after(() => mf.dispose())
+  const db = await mf.getD1Database('DB')
+  const schema = await readFile('schema.sql', 'utf8')
+  for (const sql of schema
+    .replace(/--.*$/gm, '')
+    .split(';')
+    .filter((s) => s.trim()))
+    await db.prepare(sql.trim()).run()
+  const hash = 'sha256$' + createHash('sha256').update('legacy-pass').digest('base64')
+  await db.prepare("INSERT INTO users(username,password,role) VALUES('old',?,'admin')").bind(hash).run()
+  let token = ''
+  async function request(path, method = 'GET', body, status = 200, auth = true) {
+    const headers = auth && token ? { Authorization: 'Bearer ' + token } : {}
+    if (body && !(body instanceof FormData)) {
+      body = JSON.stringify(body)
+      headers['Content-Type'] = 'application/json'
+    }
+    if (body instanceof FormData) {
+      const serialized = new Response(body)
+      headers['Content-Type'] = serialized.headers.get('content-type')
+      body = await serialized.arrayBuffer()
+    }
+    const r = await mf.dispatchFetch('https://drive.example/api' + path, { method, headers, body })
+    const text = await r.text()
+    assert.equal(r.status, status, path + ' ' + text.slice(0, 200))
+    return r.headers.get('Content-Type')?.includes('application/json') ? JSON.parse(text) : text
+  }
+  await request('/auth/admin/login', 'POST', { username: 'old', password: 'legacy-pass' })
+  assert.equal(
+    (await db.prepare("SELECT password FROM users WHERE username='old'").first()).password.startsWith(
+      'pbkdf2$',
+    ),
+    true,
+  )
+  token = (
+    await request('/auth/admin/login', 'POST', { username: 'admin', password: bindings.ADMIN_PASSWORD })
+  ).token
+  assert.equal((await request('/auth/me')).role, 'super_admin')
+  assert.equal((await request('/settings')).max_file_size, '20')
+  await request('/admin/settings', 'PUT', { tg_enabled: '1' })
+  const parent = await request('/folders', 'POST', { name: '示例' })
+  const fd = new FormData()
+  fd.set('folder_id', parent.id)
+  fd.set('files', new Blob(['abc'], { type: 'image/png' }), 'sample.png')
+  const {
+    files: [file],
+  } = await request('/files/upload', 'POST', fd)
+  assert.ok(file.id)
+  assert.equal((await request('/files?folder_id=' + parent.id)).pagination.total, 1)
+  assert.equal((await request('/admin/logs')).logs[0].file_id, file.id)
+  assert.equal((await request('/admin/dashboard')).totalFiles, 1)
+  assert.equal(await request('/files/' + file.id + '/raw'), 'original')
+  assert.equal(await request('/files/' + file.id + '/thumbnail'), 'small')
+  await request('/admin/folders/' + parent.id + '/private', 'PUT', { is_private: true })
+  await request('/files/' + file.id + '/raw', 'GET', null, 404, false)
+  assert.equal((await request('/files?admin=1', 'GET', null, 200, false)).pagination.total, 0)
+  assert.equal((await request('/admin/files?visibility=private')).pagination.total, 1)
+  assert.equal((await request('/admin/files/batch-delete', 'POST', { ids: [file.id] })).count, 1)
+  await request('/admin/folders/' + parent.id, 'DELETE')
+})

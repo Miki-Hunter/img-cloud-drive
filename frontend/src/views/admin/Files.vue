@@ -1,261 +1,208 @@
 <template>
-  <div class="admin-files fade-in">
-    <div class="toolbar">
-      <div class="toolbar-left">
-        <el-input v-model="keyword" placeholder="搜索文件名..." clearable class="glass-input search-input"
-          @keyup.enter="search" @clear="search">
-          <template #prefix><el-icon><Search /></el-icon></template>
-        </el-input>
-        <el-button class="glass-btn" @click="search">搜索</el-button>
-      </div>
-      <div class="toolbar-right">
-        <el-button v-if="selectedIds.length" type="danger" @click="batchDelete">
-          <el-icon><Delete /></el-icon> 删除选中 ({{ selectedIds.length }})
-        </el-button>
-      </div>
+  <div class="stack">
+    <div class="row filters">
+      <input type="search" v-model="filters.keyword" :placeholder="t('admin.searchFile')" />
+      <select v-model="filters.folder_id">
+        <option value="">{{ t('ui.chooseFolder') }}</option>
+        <option value="root">{{ t('ui.unsorted') }}</option>
+        <option v-for="f of app.paths" :key="f.id" :value="f.id">{{ f.label }}</option>
+      </select>
+      <select v-model="filters.type">
+        <option value="">{{ t('ui.all') }}</option>
+        <option v-for="type of ['image', 'video', 'audio', 'other']" :key="type" :value="type">
+          {{ t('ui.' + type) }}
+        </option>
+      </select>
+      <select v-model="filters.visibility">
+        <option value="">{{ t('ui.visibility') }}</option>
+        <option value="public">{{ t('ui.public') }}</option>
+        <option value="private">{{ t('ui.private') }}</option>
+      </select>
+      <button class="outline" @click="Object.assign(filters, defaults)">
+        <RotateCcw />{{ t('ui.reset') }}
+      </button>
     </div>
-
-    <div class="glass-card table-wrap">
-      <el-table :data="files" style="width:100%" @selection-change="onSelectionChange"
-        v-loading="loading" stripe :max-height="620" size="small">
-        <el-table-column type="selection" width="36" />
-        <el-table-column label="文件名" min-width="140">
-          <template #default="{ row }">
-            <div class="file-cell">
-              <div class="file-preview">
-                <img v-if="row.mime_type?.startsWith('image/')" :src="`/api/files/${row.id}/thumbnail`"
-                  @error="e => e.target.style.display='none'" />
-                <el-icon v-else size="18"><Document /></el-icon>
-              </div>
-              <div class="file-cell-info">
-                <div class="file-cell-name">{{ row.original_name }}</div>
-                <div class="file-cell-meta">
-                  <span class="file-ext">{{ getExt(row) }}</span>
-                  <span>{{ formatSize(row.size) }}</span>
+    <div class="panel table-panel">
+      <div class="row table-top wrap">
+        <label class="row"
+          ><input
+            type="checkbox"
+            :disabled="loading || !rows.length"
+            :checked="!!rows.length && selected.length === rows.length"
+            :indeterminate="selected.length > 0 && selected.length < rows.length"
+            @change="selected = $event.target.checked ? [...rows] : []"
+          />{{ selected.length ? t('ui.selected', { n: selected.length }) : t('ui.select') }}</label
+        >
+        <span class="grow muted" v-if="!selected.length">{{
+          t('ui.total', { n: pagination?.total || 0 })
+        }}</span>
+        <template v-else>
+          <button
+            v-for="key in ['move', 'privateAction', 'publicAction', 'delete']"
+            :key="key"
+            :class="key === 'delete' ? 'danger' : 'text-link'"
+            @click="edit(key, selected)"
+          >
+            {{ label(key) }}
+          </button>
+        </template>
+        <button class="right icon" :title="t('ui.refresh')" @click="refresh"><RefreshCw /></button>
+      </div>
+      <div v-if="failed || loading || !rows.length" class="nothing">
+        {{ loading ? t('common.loading') : failed ? t('ui.error') : t('admin.noData') }}
+      </div>
+      <div class="scroll" v-else>
+        <table>
+          <thead>
+            <tr>
+              <th
+                v-for="[s, k] of [
+                  ['name', 'admin.fileName'],
+                  ['', 'home.folders'],
+                  ['', 'ui.visibility'],
+                  ['size', 'detail.fileSize'],
+                  ['created_at', 'detail.uploadTime'],
+                  ['', 'ui.manage'],
+                ]"
+                :key="k"
+              >
+                <button v-if="s" @click="sort(s)">{{ t(k) }}<ArrowUpDown :size="14" /></button
+                ><span v-else>{{ t(k) }}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="f in rows" :key="f.id">
+              <td>
+                <div class="row">
+                  <input type="checkbox" :aria-label="f.original_name" v-model="selected" :value="f" />
+                  <button class="table-file" @click="preview = f">
+                    <Media :file="f" /><span class="ellipsis" :title="f.original_name">{{
+                      f.original_name
+                    }}</span>
+                  </button>
                 </div>
-              </div>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="目录" min-width="120" show-overflow-tooltip>
-          <template #default="{ row }">{{ getFolderPath(row) }}</template>
-        </el-table-column>
-        <el-table-column label="上传者" min-width="80">
-          <template #default="{ row }">{{ row.uploader_username || row.uploader_name || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="IP" min-width="60">
-          <template #default="{ row }">{{ row.uploader_ip || '-' }}</template>
-        </el-table-column>
-        <el-table-column label="时间" min-width="130">
-          <template #default="{ row }">{{ formatBeijingTime(row.created_at) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="120" align="center">
-          <template #default="{ row }">
-            <div class="action-btns">
-              <el-tooltip :content="$t('admin.preview')" placement="top">
-                <el-button size="small" text @click="previewFile(row)"><el-icon><View /></el-icon></el-button>
-              </el-tooltip>
-              <el-tooltip content="重命名" placement="top">
-                <el-button size="small" text @click="renameFile(row)"><el-icon><Edit /></el-icon></el-button>
-              </el-tooltip>
-              <el-tooltip :content="$t('admin.copyLink')" placement="top">
-                <el-button size="small" text @click="copyLink(row)"><el-icon><Link /></el-icon></el-button>
-              </el-tooltip>
-              <el-tooltip :content="$t('admin.delete')" placement="top">
-                <el-button size="small" text type="danger" @click="deleteFile(row)"><el-icon><Delete /></el-icon></el-button>
-              </el-tooltip>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+              </td>
+              <td>{{ f.folder_name || t('upload.rootDir') }}</td>
+              <td>
+                <span class="tag" :class="{ amber: f.is_private }">{{
+                  t(f.is_private ? 'ui.private' : 'ui.public')
+                }}</span>
+              </td>
+              <td>{{ size(f.size) }}</td>
+              <td>{{ time(f.created_at) }}</td>
+              <td>
+                <div class="row compact">
+                  <button class="icon" :title="t('ui.rename')" @click="edit('rename', [f])">
+                    <Pencil />
+                  </button>
+                  <button
+                    class="icon"
+                    v-if="!f.is_private"
+                    :title="t('gallery.copyLink')"
+                    @click="app.copy(link(f))"
+                  >
+                    <Link2 />
+                  </button>
+                  <button class="icon danger" :title="t('admin.delete')" @click="edit('delete', [f])">
+                    <Trash2 />
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <Pager :data="pagination" @page="load" />
     </div>
-
-    <div class="pagination-wrap">
-      <el-pagination v-model:current-page="currentPage" :page-size="pageSize" :total="pagination.total"
-        layout="total, prev, pager, next" @current-change="loadFiles" background small />
-    </div>
+    <Modal v-if="action" :title="label(action)" @close="!busy && (action = '')">
+      <form class="stack" @submit.prevent="apply">
+        <p v-if="action === 'delete'">{{ t('ui.deleteWarning', { n: targets.length }) }}</p>
+        <label v-else-if="action === 'rename'"
+          >{{ t('admin.fileName') }}<input required v-model.trim="newName" maxlength="255"
+        /></label>
+        <label v-else-if="action === 'move'"
+          >{{ t('upload.targetFolder')
+          }}<select v-model="folder">
+            <option :value="null">{{ t('upload.rootDir') }}</option>
+            <option v-for="f in app.paths" :key="f.id" :value="f.id">{{ f.label }}</option>
+          </select></label
+        >
+        <p v-else>{{ t('ui.selected', { n: targets.length }) }}</p>
+        <small v-if="['move', 'publicAction'].includes(action)">{{ t('ui.inherit') }}</small>
+        <button :disabled="busy" :class="action === 'delete' ? 'destructive' : 'primary'">
+          {{ t('common.confirm') }}
+        </button>
+      </form>
+    </Modal>
+    <ImageDetail v-if="preview" :items="[preview]" :initial="0" @close="preview = null" />
   </div>
 </template>
-
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, reactive } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { View, Link, Delete, Edit } from '@element-plus/icons-vue'
-import { formatBeijingTime } from '../../utils/format'
+import { RefreshCw, ArrowUpDown, Link2, Pencil, Trash2, RotateCcw } from '@lucide/vue'
+import { useAppStore } from '../../stores/app'
+import { useList } from '../../utils/list'
+import { size, time, link } from '../../utils/format'
 import api from '../../api'
-
-const { t } = useI18n()
-
-const files = ref([])
-const loading = ref(false)
-const keyword = ref('')
-const currentPage = ref(1)
-const pageSize = 20
-const pagination = ref({ total: 0, total_pages: 0 })
-const selectedIds = ref([])
-const folderMap = ref({}) // id → {name, parent_id}
-
-function getExt(row) {
-  const ext = row.original_name?.split('.').pop()?.toLowerCase() || ''
-  return '.' + ext.substring(0, 6)
+import ImageDetail from '../ImageDetail.vue'
+import Pager from '../../components/Pager.vue'
+import Media from '../../components/Media.vue'
+import Modal from '../../components/Modal.vue'
+const { t } = useI18n(),
+  app = useAppStore()
+const defaults = {
+  keyword: '',
+  folder_id: '',
+  type: '',
+  visibility: '',
+  sort: 'created_at',
+  order: 'desc',
 }
-
-function getFolderPath(row) {
-  if (!row.folder_id || !folderMap.value[row.folder_id]) return '根目录'
-  const parts = []
-  let currentId = row.folder_id
-  while (currentId && folderMap.value[currentId]) {
-    const f = folderMap.value[currentId]
-    parts.unshift(f.name)
-    currentId = f.parent_id
+const filters = reactive({ ...defaults })
+const { rows, pagination, selected, loading, load, refresh, failed } = useList('files', filters)
+const preview = ref(),
+  action = ref(''),
+  targets = ref([]),
+  folder = ref(null),
+  newName = ref(''),
+  busy = ref(false)
+function sort(key) {
+  filters.order = filters.sort === key && filters.order === 'desc' ? 'asc' : 'desc'
+  filters.sort = key
+}
+function label(key) {
+  return t(key === 'delete' ? 'admin.delete' : 'ui.' + key)
+}
+function edit(key, files) {
+  targets.value = files
+  newName.value = files[0].original_name
+  folder.value = null
+  action.value = key
+}
+async function apply() {
+  busy.value = true
+  const ids = targets.value.map((f) => f.id)
+  try {
+    let result
+    if (action.value === 'rename')
+      result = await api.put('/admin/files/' + ids[0] + '/rename', { name: newName.value })
+    else if (action.value === 'delete') result = await api.post('/admin/files/batch-delete', { ids })
+    else
+      result = await api.post('/admin/files/batch-update', {
+        ids,
+        ...(action.value === 'move'
+          ? { folder_id: folder.value }
+          : { is_private: Number(action.value === 'privateAction') }),
+      })
+    app.notify(result.cleanup ? t('ui.cleanup') : t('ui.saved', { n: result.count ?? 1 }))
+    action.value = ''
+    await Promise.all([refresh(), app.fetchFolders()])
+  } catch (e) {
+    app.error(e)
+  } finally {
+    busy.value = false
   }
-  return parts.join(' / ')
 }
-
-async function loadFolderMap() {
-  try {
-    const all = await api.get('/all-folders', { params: { admin: '1' } })
-    const map = {}
-    all.forEach(f => { map[f.id] = { name: f.name, parent_id: f.parent_id } })
-    folderMap.value = map
-  } catch (e) { console.error(e) }
-}
-
-function formatSize(bytes) {
-  if (!bytes) return '0 B'
-  const units = ['B', 'KB', 'MB', 'GB']
-  let i = 0; let size = bytes
-  while (size >= 1024 && i < units.length - 1) { size /= 1024; i++ }
-  return size.toFixed(1) + ' ' + units[i]
-}
-
-function onSelectionChange(selection) {
-  selectedIds.value = selection.map(s => s.id)
-}
-
-async function loadFiles() {
-  loading.value = true
-  try {
-    const res = await api.get('/admin/files', {
-      params: { page: currentPage.value, page_size: pageSize, keyword: keyword.value }
-    })
-    files.value = res.files || []
-    pagination.value = res.pagination
-  } catch (e) { console.error(e) }
-  finally { loading.value = false }
-}
-
-function search() { currentPage.value = 1; loadFiles() }
-
-function renameFile(row) {
-  ElMessageBox.prompt('新文件名', '重命名', { inputValue: row.original_name, confirmButtonText: '确定', cancelButtonText: '取消' })
-    .then(async ({ value }) => {
-      if (!value?.trim()) return
-      await api.put(`/admin/files/${row.id}/rename`, { name: value.trim() })
-      row.original_name = value.trim()
-      ElMessage.success('已重命名')
-    }).catch(() => {})
-}
-
-function previewFile(row) {
-  window.open(`/#/file/${row.id}`, '_blank')
-}
-
-function copyLink(row) {
-  const link = `${window.location.origin}/api/files/${row.id}/download`
-  navigator.clipboard.writeText(link).then(() => ElMessage.success(t('gallery.copied'))).catch(() => {})
-}
-
-function deleteFile(row) {
-  ElMessageBox.confirm(`${t('admin.confirmDelete')} "${row.original_name}"？`, t('common.tip'), {
-    confirmButtonText: t('common.confirm'), cancelButtonText: t('common.cancel'), type: 'warning'
-  }).then(async () => {
-    try {
-      await api.delete(`/admin/files/${row.id}`)
-      ElMessage.success(t('admin.deleted'))
-      loadFiles()
-    } catch (e) { ElMessage.error(e?.error || t('admin.deleteFailed')) }
-  }).catch(() => {})
-}
-
-function batchDelete() {
-  ElMessageBox.confirm(t('admin.deleteSelected'), t('common.tip'), {
-    confirmButtonText: t('common.confirm'), cancelButtonText: t('common.cancel'), type: 'warning'
-  }).then(async () => {
-    try {
-      await api.post('/admin/files/batch-delete', { ids: selectedIds.value })
-      ElMessage.success(t('admin.deleted'))
-      selectedIds.value = []
-      loadFiles()
-    } catch (e) { ElMessage.error(e?.error || t('admin.deleteFailed')) }
-  }).catch(() => {})
-}
-
-onMounted(async () => {
-  await loadFolderMap()
-  loadFiles()
-})
 </script>
-
-<style scoped>
-.toolbar {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 14px; gap: 12px; flex-wrap: wrap;
-}
-.toolbar-left { display: flex; gap: 8px; align-items: center; }
-.search-input { width: 260px; }
-.table-wrap { border-radius: var(--radius-lg); overflow: hidden; }
-/* 表格内容等分且允许换行 */
-.table-wrap :deep(.el-table__body td.el-table__cell) {
-  white-space: normal !important;
-  word-break: break-all;
-  vertical-align: top;
-}
-
-/* 文件单元格 */
-.file-cell {
-  display: flex; align-items: center; gap: 10px;
-}
-.file-preview {
-  width: 36px; height: 36px; border-radius: 6px; overflow: hidden;
-  background: var(--bg-secondary); flex-shrink: 0;
-  display: flex; align-items: center; justify-content: center;
-}
-.file-preview img { width: 100%; height: 100%; object-fit: cover; }
-.file-cell-info { flex: 1; min-width: 0; }
-.file-cell-name { font-size: 0.85rem; word-break: break-all; line-height: 1.4; }
-.file-cell-meta {
-  display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
-  font-size: 0.75rem; color: var(--text-tertiary); margin-top: 2px;
-}
-.file-ext {
-  padding: 1px 6px; border-radius: 3px;
-  background: var(--bg-secondary); border: 1px solid var(--border-color);
-  font-weight: 600; font-size: 0.65rem;
-}
-
-.action-btns {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  padding-right: 8px;
-}
-
-.action-btns .el-button {
-  font-size: 0.9rem;
-}
-
-.pagination-wrap {
-  display: flex; justify-content: flex-end; padding: 16px 0;
-}
-
-@media (max-width: 768px) {
-  .toolbar { flex-direction: column; align-items: stretch; }
-  .toolbar-left { flex-wrap: wrap; }
-  .search-input { width: 100% !important; min-width: 0 !important; }
-  .toolbar-right { width: 100%; }
-  .toolbar-right .el-button { width: 100%; }
-}
-</style>

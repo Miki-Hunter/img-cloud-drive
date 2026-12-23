@@ -33,3 +33,9 @@ frontend/dist/
 .dev.vars
 
 database/
+
+/uploads/
+/release/
+*.db-wal
+*.db-shm
+.dev.vars.*

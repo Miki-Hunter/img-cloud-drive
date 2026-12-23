@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220">
+ <defs>
+  <linearGradient id="sky" x2="0.1" y2="1"><stop stop-color="#91bbff"/><stop offset=".6" stop-color="#d1e7ff"/><stop offset="1" stop-color="#f8e2f6"/></linearGradient>
+  <linearGradient id="lake" x2=".1" y2="1"><stop stop-color="#9aeaff"/><stop offset="1" stop-color="#5377fa"/></linearGradient>
+  <linearGradient id="hill"><stop stop-color="#23378e"/><stop offset="1" stop-color="#617af2"/></linearGradient>
+  <clipPath id="frame"><rect width="184" height="134" rx="9"/></clipPath>
+  <filter id="shadow" x="-60%" y="-60%" width="220%" height="250%"><feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#203a89" flood-opacity=".19"/></filter>
+  <path id="pine" d="M-1 0v-5h-8l6-12h-4l5-10h-3l5-16 5 16H2l5 10H3L9-5H1v5Z"/>
+ </defs>
+ <g fill="#b0bffd"><path d="M47 78q1 9 9 9-8 1-9 10-1-9-9-10 8 0 9-9m256-16q1 11 11 11-10 1-11 12-1-11-11-12 10 0 11-11"/><circle cx="74" cy="148" r="3"/><circle cx="275" cy="29" r="4"/></g>
+ <g transform="translate(75 39) rotate(-12 95 75)" filter="url(#shadow)">
+  <rect width="195" height="145" rx="15" fill="white"/><rect x="7" y="7" width="181" height="131" rx="9" fill="#a7b2fe"/><path d="M18 36h62m-62 9h43" stroke="white" opacity=".55" stroke-width="3"/>
+ </g>
+ <g transform="translate(96 47) rotate(8 92 67)" filter="url(#shadow)">
+  <rect x="-8" y="-8" width="200" height="150" rx="16" fill="white"/>
+  <g clip-path="url(#frame)">
+   <rect width="184" height="134" fill="url(#sky)"/>
+   <circle cx="132" cy="39" r="18" fill="#ffdc89"/>
+   <path fill="white" opacity=".8" d="M-5 39h58q0-6-9-6-12-17-23-2-10-4-13 4H-5zm106 12h62q-3-6-10-5-11-11-20 1-9-5-14 1z"/>
+   <path fill="#8697f7" d="M-1 86 26 61l14 12 31-43 13 15 7-4 27 31 16-13 19 9 32-24v52H0Z"/>
+   <path fill="white" d="m51 57 20-27 13 15 7-4 11 13-14-6-7 6-11-11-6 11-4-2Z"/>
+   <path fill="#5969d7" d="m-2 53 68 33 40-13 17 4 34-15 28-15v50H0Z"/>
+   <path fill="url(#lake)" d="M0 84h184v51H0z"/>
+   <path fill="none" stroke="#d1f5ff" stroke-linecap="round" stroke-width="2" d="M70 91h36m-14 5h26m-53 5h19m13 8h47m-16-8h18m-71 16h33"/>
+   <path fill="url(#hill)" d="M-1 67q36 4 79 29H-1Z"/>
+   <g fill="#273688"><use href="#pine" x="12" y="88"/><use href="#pine" x="26" y="94"/><use href="#pine" x="169" y="126"/><use href="#pine" x="181" y="114"/><path d="M0 99q49 4 97 38H0zm184 4q-44 10-64 32h64z"/></g>
+   <path d="M35 19q6-2 9 3 3-5 9-4m0 10q4-2 7 1 2-4 7-3" fill="none" stroke="#364799" stroke-linecap="round" stroke-width="1.6"/>
+  </g>
+ </g>
+</svg>

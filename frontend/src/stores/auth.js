@@ -6,8 +6,11 @@ export const useAuthStore = defineStore('auth', () => {
   const userData = ref(loadUser())
 
   function loadUser() {
-    try { return JSON.parse(localStorage.getItem('user') || '{}') }
-    catch { return {} }
+    try {
+      return JSON.parse(localStorage.getItem('user') || '{}')
+    } catch {
+      return {}
+    }
   }
 
   const isLoggedIn = computed(() => !!token.value)

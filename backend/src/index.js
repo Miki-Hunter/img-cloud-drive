@@ -1,132 +1,99 @@
-const express = require('express');
-const cors = require('cors');
-const path = require('path');
-const rateLimit = require('express-rate-limit');
-const { getDb, getAll, getOne } = require('./models/database');
-const config = require(path.resolve(__dirname, '../config'));
+import express from 'express'
+import { rateLimit } from 'express-rate-limit'
+import { randomBytes } from 'node:crypto'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { resolve, join } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:https'
+import bcrypt from 'bcryptjs'
+import { openDatabase } from './models/database.js'
+import { diskStorage } from './storage.js'
+import { handle } from '../../cf-worker/src/index.js'
 
-const app = express();
-
-// 中间件
-// 开发环境允许局域网访问
-const isDev = process.env.NODE_ENV !== 'production'
-app.use(cors({
-  origin: isDev ? true : ['http://localhost:5173', 'http://localhost:3000', 'http://127.0.0.1:5173'],
-  credentials: true
-}));
-app.use(express.json({ limit: '100mb' }));
-app.use(express.urlencoded({ extended: true, limit: '100mb' }));
-
-// 请求日志
-app.use((req, res, next) => {
-  const start = Date.now();
-  res.on('finish', () => {
-    const duration = Date.now() - start;
-    if (req.path.startsWith('/api/')) {
-      console.log(`[${new Date().toLocaleString()}] ${req.method} ${req.path} ${res.statusCode} ${duration}ms`);
-    }
-  });
-  next();
-});
-
-// 限速
-const apiLimiter = rateLimit({
-  windowMs: 60 * 1000,
-  max: 100,
-  message: { error: '请求过于频繁，请稍后再试' }
-});
-app.use('/api/', apiLimiter);
-
-// 路由
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/folders', require('./routes/folders'));
-app.use('/api/files', require('./routes/files'));
-app.use('/api/admin', require('./routes/admin'));
-
-// 获取设置（公开）
-app.get('/api/settings', async (req, res) => {
-  const db = await getDb();
-  const settings = getAll('SELECT * FROM settings');
-  const result = {};
-  settings.forEach(s => { result[s.key] = s.value; });
-  // 不暴露 TG_TOKEN 给前端
-  delete result.tg_bot_token;
-  res.json(result);
-});
-
-// 获取所有文件夹
-app.get('/api/all-folders', async (req, res) => {
-  await getDb();
-  const showPrivate = req.query.admin === '1';
-  const where = showPrivate ? "name != 'root'" : "is_private = 0 AND name != 'root'";
-  const folders = getAll(`SELECT * FROM folders WHERE ${where} ORDER BY name`);
-  res.json(folders);
-});
-
-// 健康检查
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', time: new Date().toISOString() });
-});
-
-// 静态文件托管
-const distPath = path.join(__dirname, '../../frontend/dist');
-app.use(express.static(distPath));
-
-// SPA fallback
-app.get('*', (req, res) => {
-  if (req.path.startsWith('/api/')) {
-    return res.status(404).json({ error: '接口不存在' });
+const base = fileURLToPath(new URL('../', import.meta.url))
+export function createApp(options = process.env) {
+  const production = options.NODE_ENV === 'production'
+  if (production && (!options.JWT_SECRET || !options.ADMIN_PASSWORD))
+    throw Error('Set JWT_SECRET and ADMIN_PASSWORD')
+  const file = resolve(base, options.DB_PATH || 'database/cloud-drive.db')
+  const old = resolve(base, '../database/cloud-drive.db')
+  if (!options.DB_PATH && !existsSync(file) && existsSync(old))
+    throw Error('Legacy database found. Set DB_PATH and UPLOAD_DIR before starting.')
+  const root = resolve(base, options.UPLOAD_DIR || 'uploads')
+  const DB = openDatabase(file)
+  const username = options.ADMIN_USERNAME || 'admin'
+  if (!DB.prepare('SELECT id FROM users WHERE username=?').bind(username).first()) {
+    const password = options.ADMIN_PASSWORD || randomBytes(16).toString('base64url')
+    if (password.length < 8 || Buffer.byteLength(password) > 72)
+      throw Error('ADMIN_PASSWORD must be 8 characters or more and at most 72 bytes')
+    DB.prepare(
+      "INSERT INTO users(username,password,nickname,role) VALUES(?,?,'超级管理员','super_admin')",
+    )
+      .bind(username, bcrypt.hashSync(password, 11))
+      .run()
+    if (!options.ADMIN_PASSWORD) console.log('First login only:', username, password)
   }
-  const indexPath = path.join(distPath, 'index.html');
-  if (require('fs').existsSync(indexPath)) {
-    res.sendFile(indexPath);
-  } else {
-    res.status(200).json({ message: '前端未构建，请先构建前端或访问API', api: 'http://localhost:3000/api/health' });
+  const env = {
+    DB,
+    JWT_SECRET: options.JWT_SECRET || randomBytes(32).toString('hex'),
+    ADMIN_USERNAME: username,
+    TG_BOT_TOKEN: options.TG_BOT_TOKEN,
+    TG_CHAT_ID: options.TG_CHAT_ID,
   }
-});
-
-// 错误处理
-app.use((err, req, res, next) => {
-  console.error('Server Error:', err);
-  if (err.name === 'MulterError') {
-    if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: '文件大小超过限制' });
-    return res.status(400).json({ error: err.message });
-  }
-  res.status(500).json({ error: '服务器内部错误', detail: err.message });
-});
-
-async function start() {
-  await getDb();
-
-  // HTTP (always on)
-  app.listen(config.PORT, '0.0.0.0', () => {
-    console.log(`\n  ✨ 图片网盘服务已启动`);
-    console.log(`  🌐 http://localhost:${config.PORT}`);
-    if (config.HTTPS) console.log(`  🔒 https://localhost:${config.HTTPS_PORT}`);
-    console.log(`  🔑 管理后台: http://localhost:${config.PORT}/admin`);
-    console.log(`  👤 管理员: ${config.ADMIN_USERNAME} / ${config.ADMIN_PASSWORD}\n`);
-  });
-
-  // HTTPS 支持（可选：需先生成证书放在 backend/config/ 下）
-  // 生成: openssl req -x509 -newkey rsa:2048 -keyout backend/config/key.pem -out backend/config/cert.pem -days 365 -nodes
-  if (config.HTTPS && process.env.NODE_ENV === 'production') {
+  const app = express()
+  app.disable('x-powered-by')
+  app.use('/api/auth', rateLimit({ windowMs: 60000, limit: 20, message: { error: '请稍后再试' } }))
+  app.use('/api', rateLimit({ windowMs: 60000, limit: 600, message: { error: '请稍后再试' } }))
+  app.use('/api', express.json({ limit: '64kb' }), async (req, res) => {
+    const local = diskStorage(req, res, root)
     try {
-      const https = require('https');
-      const fs = require('fs');
-      const certPath = path.join(__dirname, '../config/cert.pem');
-      const keyPath = path.join(__dirname, '../config/key.pem');
-      if (fs.existsSync(certPath) && fs.existsSync(keyPath)) {
-        https.createServer({ cert: fs.readFileSync(certPath), key: fs.readFileSync(keyPath) }, app)
-          .listen(config.HTTPS_PORT, '0.0.0.0');
-      }
-    } catch (e) { /* ignore */ }
-  }
+      const origin = options.PUBLIC_ORIGIN || req.protocol + '://' + req.get('host')
+      const request = new Request(origin + req.originalUrl, {
+        method: req.method,
+        headers: req.headers,
+        body: req.body === undefined ? undefined : JSON.stringify(req.body),
+      })
+      const response = await handle(request, { ...env, local })
+      res.status(response.status).set(Object.fromEntries(response.headers))
+      if (response.body) await pipeline(Readable.fromWeb(response.body), res)
+      else res.end()
+    } finally {
+      await local.cleanup()
+    }
+  })
+  const dist = join(base, '../frontend/dist')
+  app.use(express.static(dist))
+  app.get('/{*splat}', (req, res) => res.sendFile(join(dist, 'index.html')))
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error)
+    res.status(error.status || 500).json({ error: '请求失败' })
+  })
+  return { app, DB }
 }
 
-start().catch(err => {
-  console.error('启动失败:', err);
-  process.exit(1);
-});
-
-process.on('SIGINT', () => { const { closeDb } = require('./models/database'); closeDb(); process.exit(0); });
-process.on('SIGTERM', () => { const { closeDb } = require('./models/database'); closeDb(); process.exit(0); });
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const { app, DB } = createApp()
+  const { PORT = 3000, HOST = '127.0.0.1', HTTPS, HTTPS_PORT = 3001 } = process.env
+  const servers = [
+    app.listen(Number(PORT), HOST, (err) => {
+      if (err) throw err
+      console.log(`Cloud Drive http://${HOST}:${PORT}`)
+    }),
+  ]
+  if (HTTPS === 'true')
+    servers.push(
+      createServer(
+        {
+          key: readFileSync(join(base, 'config/key.pem')),
+          cert: readFileSync(join(base, 'config/cert.pem')),
+        },
+        app,
+      ).listen(Number(HTTPS_PORT), HOST),
+    )
+  const close = () =>
+    Promise.all(servers.map((s) => new Promise((done) => s.close(done)))).then(() => DB.close())
+  process.once('SIGINT', close)
+  process.once('SIGTERM', close)
+}

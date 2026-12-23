@@ -1,12 +1,16 @@
 {
   "name": "cloud-drive-worker",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "type": "module",
   "private": true,
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "db:init": "wrangler d1 execute cloud-drive-db --file=./schema.sql",
-    "db:remote": "wrangler d1 execute cloud-drive-db --remote --file=./schema.sql"
+    "db:remote": "wrangler d1 execute cloud-drive-db --remote --file=./schema.sql",
+    "test": "node --test"
   },
-  "dependencies": {}
+  "devDependencies": {
+    "miniflare": "^5.20261217.1"
+  }
 }

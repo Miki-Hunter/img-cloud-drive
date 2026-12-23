@@ -1,0 +1,28 @@
+name: Verify
+on:
+  push:
+    branches: [master]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+            cf-worker/package-lock.json
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix cf-worker
+      - run: npm ci --prefix frontend
+      - run: npm test --prefix backend
+      - run: npm test --prefix cf-worker
+      - run: npm run build --prefix frontend
+      - run: npm run test:browser --prefix backend

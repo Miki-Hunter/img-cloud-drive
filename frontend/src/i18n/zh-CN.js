@@ -7,7 +7,7 @@ export default {
     login: '登录',
     admin: '管理后台',
     logout: '退出登录',
-    backHome: '返回首页'
+    backHome: '返回首页',
   },
   home: {
     title: '📷 图片网盘',
@@ -22,7 +22,7 @@ export default {
     folders: '文件夹',
     viewAll: '查看全部',
     noFiles: '暂无文件，快来上传第一张图片吧！',
-    noFolders: '暂无文件夹'
+    noFolders: '暂无文件夹',
   },
   gallery: {
     allFiles: '全部文件',
@@ -32,7 +32,7 @@ export default {
     sortSize: '文件大小',
     empty: '此文件夹为空',
     copyLink: '复制链接',
-    copied: '已复制到剪贴板'
+    copied: '已复制到剪贴板',
   },
   search: {
     title: '搜索文件',
@@ -41,7 +41,7 @@ export default {
     hintDetail: '支持模糊搜索文件名和原始文件名',
     results: '共找到 {n} 个结果',
     noResults: '没有找到匹配的文件',
-    searchBtn: '搜索'
+    searchBtn: '搜索',
   },
   upload: {
     title: '上传文件',
@@ -60,7 +60,7 @@ export default {
     copyLink: '复制链接',
     copyMarkdown: '复制 Markdown',
     copyBBCode: '复制 BBCode',
-    copied: '已复制'
+    copied: '已复制',
   },
   detail: {
     fileSize: '文件大小',
@@ -73,7 +73,7 @@ export default {
     downloadUrl: '下载链接',
     download: '下载文件',
     notFound: '文件不存在',
-    loading: '加载中...'
+    loading: '加载中...',
   },
   login: {
     title: '管理员登录',
@@ -83,7 +83,7 @@ export default {
     loginBtn: '登 录',
     loggingIn: '登录中...',
     success: '登录成功',
-    failed: '登录失败'
+    failed: '登录失败',
   },
   admin: {
     title: '管理后台',
@@ -188,16 +188,16 @@ export default {
     // Users table
     roleSuperAdmin: '超级管理员',
     roleAdmin: '管理员',
-    roleUser: '用户'
+    roleUser: '用户',
   },
   footer: {
-    beijingTime: '北京时间'
+    beijingTime: '北京时间',
   },
   common: {
     loading: '加载中...',
     confirm: '确定',
     cancel: '取消',
     tip: '提示',
-    noPermission: '权限不足'
-  }
+    noPermission: '权限不足',
+  },
 }

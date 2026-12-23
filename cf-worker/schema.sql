@@ -78,13 +78,18 @@ CREATE INDEX IF NOT EXISTS idx_upload_logs_ip ON upload_logs(uploader_ip);
 CREATE INDEX IF NOT EXISTS idx_upload_logs_time ON upload_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_files_mime ON files(mime_type);
 
+CREATE INDEX IF NOT EXISTS idx_files_uploader ON files(uploader_id,created_at);
+CREATE INDEX IF NOT EXISTS idx_files_by_folder ON files(folder_id,created_at,id);
+CREATE INDEX IF NOT EXISTS idx_files_by_ip ON files(uploader_ip,created_at);
+CREATE INDEX IF NOT EXISTS idx_logs_by_time ON upload_logs(created_at,id);
+
 -- 默认数据
-INSERT OR IGNORE INTO users (id, username, password, nickname, role) VALUES (1, 'admin', '$2b$10$placeholder', '超级管理员', 'super_admin');
+
 
 INSERT OR IGNORE INTO folders (id, name, description) VALUES (1, 'root', '根目录');
 
-INSERT OR IGNORE INTO settings (key, value) VALUES ('site_name', '📷 Cloud Drive');
-INSERT OR IGNORE INTO settings (key, value) VALUES ('site_description', 'Free Image Hosting & Sharing Platform');
+INSERT OR IGNORE INTO settings (key, value) VALUES ('site_name', 'Cloud Drive');
+INSERT OR IGNORE INTO settings (key, value) VALUES ('site_description', '');
 INSERT OR IGNORE INTO settings (key, value) VALUES ('site_logo', '');
 INSERT OR IGNORE INTO settings (key, value) VALUES ('allow_anonymous_upload', '0'); -- 默认关闭匿名上传，需管理员手动开启
 INSERT OR IGNORE INTO settings (key, value) VALUES ('allow_register', '0');

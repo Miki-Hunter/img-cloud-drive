@@ -7,7 +7,7 @@ export default {
     login: 'Login',
     admin: 'Admin',
     logout: 'Logout',
-    backHome: 'Back to Home'
+    backHome: 'Back to Home',
   },
   home: {
     title: 'Cloud Drive',
@@ -22,7 +22,7 @@ export default {
     folders: 'Folders',
     viewAll: 'View All →',
     noFiles: 'No files yet. Be the first to upload!',
-    noFolders: 'No folders yet'
+    noFolders: 'No folders yet',
   },
   gallery: {
     allFiles: 'All Files',
@@ -32,7 +32,7 @@ export default {
     sortSize: 'Size',
     empty: 'This folder is empty',
     copyLink: 'Copy Link',
-    copied: 'Copied to clipboard'
+    copied: 'Copied to clipboard',
   },
   search: {
     title: 'Search Files',
@@ -41,7 +41,7 @@ export default {
     hintDetail: 'Supports fuzzy search by file name',
     results: '{n} results found',
     noResults: 'No matching files found',
-    searchBtn: 'Search'
+    searchBtn: 'Search',
   },
   upload: {
     title: 'Upload Files',
@@ -60,7 +60,7 @@ export default {
     copyLink: 'Copy Link',
     copyMarkdown: 'Copy Markdown',
     copyBBCode: 'Copy BBCode',
-    copied: 'Copied'
+    copied: 'Copied',
   },
   detail: {
     fileSize: 'File Size',
@@ -73,7 +73,7 @@ export default {
     downloadUrl: 'Download URL',
     download: 'Download File',
     notFound: 'File not found',
-    loading: 'Loading...'
+    loading: 'Loading...',
   },
   login: {
     title: 'Admin Login',
@@ -83,7 +83,7 @@ export default {
     loginBtn: 'Login',
     loggingIn: 'Logging in...',
     success: 'Login successful',
-    failed: 'Login failed'
+    failed: 'Login failed',
   },
   admin: {
     title: 'Admin Panel',
@@ -160,7 +160,8 @@ export default {
     tgBotToken: 'Bot Token',
     tgChatId: 'Channel/Group Chat ID',
     tgEnabled: 'Enable Telegram Storage',
-    tgDescription: 'After configuring Telegram Bot, uploaded files will be synced to Telegram for CDN-accelerated access',
+    tgDescription:
+      'After configuring Telegram Bot, uploaded files will be synced to Telegram for CDN-accelerated access',
     testConnection: 'Test Connection',
     testing: 'Testing...',
     testSuccess: 'Connection successful! Bot: ',
@@ -183,21 +184,21 @@ export default {
     cannotModifySuperAdmin: 'Cannot modify super admin status',
     cannotDeleteSelf: 'Cannot delete yourself',
     cannotDeleteOtherSuperAdmin: 'Cannot delete other super admin',
-    noPermissionChangeOthers: 'No permission to change other users\' passwords',
+    noPermissionChangeOthers: "No permission to change other users' passwords",
     superAdminNote: 'Super admin can manage all admin accounts',
     // Users table
     roleSuperAdmin: 'Super Admin',
     roleAdmin: 'Admin',
-    roleUser: 'User'
+    roleUser: 'User',
   },
   footer: {
-    beijingTime: 'Beijing'
+    beijingTime: 'Beijing',
   },
   common: {
     loading: 'Loading...',
     confirm: 'Confirm',
     cancel: 'Cancel',
     tip: 'Tip',
-    noPermission: 'No permission'
-  }
+    noPermission: 'No permission',
+  },
 }

@@ -1,0 +1,254 @@
+.admin .metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.metric span {
+  font-size: 13px;
+  color: var(--body);
+}
+.metric span svg:first-child {
+  color: var(--blue);
+}
+.metric span svg.right {
+  color: var(--muted);
+  width: 15px;
+}
+.metric strong {
+  display: block;
+  margin-top: 14px;
+  font-size: 28px;
+  letter-spacing: -1px;
+}
+.metric:hover {
+  border-color: var(--blue);
+}
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(268px, 1fr);
+  gap: 20px;
+}
+.bars {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  gap: 6px;
+  height: 210px;
+  background: repeating-linear-gradient(
+    to top,
+    transparent 0,
+    transparent 43px,
+    var(--line) 43px,
+    var(--line) 44px
+  );
+}
+.day {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  font-size: 12px;
+  flex: 1;
+}
+.day div {
+  width: 65%;
+  max-width: 44px;
+  border-radius: 7px 7px 2px 2px;
+  background: linear-gradient(#849aff, #475adb);
+}
+.day:last-child div {
+  background: linear-gradient(#55d6bd, #24a48c);
+}
+.recent,
+.folder-row {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.recent:first-of-type {
+  margin-top: 16px;
+}
+.recent svg {
+  color: var(--muted);
+}
+.recent small {
+  white-space: nowrap;
+}
+.recent:last-child {
+  padding-bottom: 0;
+}
+.folder-row {
+  padding: 16px 20px;
+}
+.folder-row:first-child {
+  border-top: none;
+}
+.folder-row small {
+  overflow-wrap: anywhere;
+}
+.filters {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.filters input[type='search'] {
+  flex: 1;
+  min-width: 160px;
+}
+.filters select {
+  width: auto;
+  max-width: 210px;
+}
+.panel.table-panel {
+  padding: 0;
+  overflow: hidden;
+}
+.table-top {
+  padding: 14px 18px;
+  gap: 15px;
+  font-size: 13px;
+}
+.scroll {
+  overflow: auto;
+}
+table {
+  border-collapse: collapse;
+  text-align: left;
+  width: 100%;
+  font-size: 13px;
+  white-space: nowrap;
+}
+th,
+td {
+  padding: 15px 16px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+th {
+  font-weight: 500;
+  color: var(--muted);
+  background: var(--surface);
+  font-size: 12px;
+}
+td {
+  border-top: 1px solid var(--line);
+  color: var(--body);
+}
+td b,
+.table-file {
+  color: var(--ink);
+}
+.table-file {
+  justify-content: start;
+  max-width: 185px;
+}
+.table-file:hover,
+th button:hover {
+  color: var(--blue);
+}
+.table-file .media {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.table-file svg {
+  max-width: 19px;
+}
+tbody tr:hover {
+  background: color-mix(in srgb, var(--soft) 45%, transparent);
+}
+.compact {
+  gap: 2px;
+}
+.compact .icon {
+  width: 30px;
+}
+.tag {
+  display: inline-flex;
+  border-radius: 7px;
+  background: var(--mint);
+  color: var(--green);
+  font-weight: 500;
+  font-size: 12px;
+  padding: 4px 9px;
+}
+.tag.amber {
+  background: #fff1dc;
+  color: #965509;
+}
+.tag:disabled {
+  opacity: 1;
+}
+.nothing {
+  color: var(--muted);
+  padding: 55px 14px;
+  text-align: center;
+}
+.settings {
+  max-width: 950px;
+}
+.settings button {
+  align-self: flex-start;
+}
+.settings h3 svg {
+  color: var(--blue);
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+@media (max-width: 1080px) {
+  .admin .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .admin .metrics {
+    gap: 10px;
+  }
+  .metric span {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .metric strong {
+    font-size: 22px;
+    margin-top: 10px;
+  }
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .filters input[type='search'] {
+    min-width: 120px;
+  }
+  .filters select {
+    max-width: 45%;
+    flex: 1;
+    min-width: 100px;
+  }
+  .recent {
+    gap: 8px;
+    font-size: 12px;
+  }
+  .recent small,
+  .day small {
+    font-size: 10px;
+  }
+  .folder-row {
+    padding: 12px;
+    gap: 6px;
+  }
+  .folder-row .tag {
+    max-width: 88px;
+    white-space: normal;
+  }
+  .folder-row .icon {
+    width: 28px;
+  }
+  .table-top {
+    gap: 9px;
+  }
+}

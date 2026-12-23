@@ -1,188 +1,104 @@
 <template>
-  <div class="admin-settings fade-in">
-    <!-- Telegram Bot 设置 -->
-    <div class="glass-card settings-card">
-      <h3 class="settings-section-title">🤖 {{ $t('admin.telegramSettings') }}</h3>
-      <p class="settings-desc">{{ $t('admin.tgDescription') }}</p>
-      <el-form :model="tgForm" label-position="top" class="settings-form">
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.tgBotToken')">
-              <el-input v-model="tgForm.tg_bot_token" type="password" show-password
-                :placeholder="$t('admin.tgBotToken')" class="glass-input" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.tgChatId')">
-              <el-input v-model="tgForm.tg_chat_id" :placeholder="$t('admin.tgChatId')" class="glass-input" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item>
-          <el-switch v-model="tgForm.tg_enabled" active-value="1" inactive-value="0" />
-          <span style="margin-left:10px">{{ $t('admin.tgEnabled') }}</span>
-        </el-form-item>
-        <el-form-item>
-          <el-button :loading="testingTG" @click="testTelegram" class="glass-btn-outline">
-            {{ testingTG ? $t('admin.testing') : $t('admin.testConnection') }}
-          </el-button>
-          <span v-if="tgTestResult" :style="{ color: tgTestResult.success ? '#67c23a' : '#f56c6c', marginLeft: '12px', fontSize: '0.85rem' }">
-            {{ tgTestResult.success ? $t('admin.testSuccess') + tgTestResult.bot?.username : tgTestResult.error }}
-          </span>
-        </el-form-item>
-      </el-form>
-    </div>
-
-    <!-- 基本设置 -->
-    <div class="glass-card settings-card">
-      <h3 class="settings-section-title">⚙️ {{ $t('admin.basicSettings') }}</h3>
-      <el-form :model="form" label-position="top" class="settings-form">
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.siteName')">
-              <el-input v-model="form.site_name" class="glass-input" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.siteDescription')">
-              <el-input v-model="form.site_description" class="glass-input" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.footerText')">
-              <el-input v-model="form.footer_text" class="glass-input" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.maxFileSize')">
-              <el-input-number v-model="form.max_file_size" :min="1" :max="500" class="glass-input" style="width:100%" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.allowAnonymous')">
-              <el-switch v-model="form.allow_anonymous_upload" active-value="1" inactive-value="0" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.allowRegister')">
-              <el-switch v-model="form.allow_register" active-value="1" inactive-value="0" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row :gutter="24">
-          <el-col :span="12">
-            <el-form-item label="GitHub URL">
-              <el-input v-model="form.github_url" placeholder="https://github.com/..." class="glass-input" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item :label="$t('admin.siteName') + ' (EN)'">
-              <el-input v-model="form.language" placeholder="zh-CN / en" disabled class="glass-input" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-form-item>
-          <el-button class="glass-btn" :loading="saving" @click="saveSettings">
-            {{ saving ? $t('admin.saving') : $t('admin.saveSettings') }}
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </div>
-
-  </div>
+  <form v-if="form" class="stack settings" @submit.prevent="save">
+    <section class="panel stack">
+      <h3 class="row"><Settings2 />{{ t('admin.basicSettings') }}</h3>
+      <div class="fields">
+        <label v-for="[key, label] of fields" :key="key"
+          >{{ label
+          }}<input
+            v-model="form[key]"
+            :type="key === 'github_url' ? 'url' : 'text'"
+            :required="key === 'site_name'"
+        /></label>
+        <label
+          >{{ t('admin.maxFileSize')
+          }}<input type="number" min="1" :max="form.size_limit" required v-model="form.max_file_size"
+        /></label>
+      </div>
+      <label class="row" v-for="[key, label] of flags" :key="key"
+        ><input type="checkbox" v-model="form[key]" true-value="1" false-value="0" />{{ label }}</label
+      >
+    </section>
+    <section class="panel stack">
+      <h3 class="row"><Send />{{ t('admin.telegramSettings') }}</h3>
+      <p class="muted">{{ t('ui.tg') }}</p>
+      <label class="row"
+        ><input type="checkbox" v-model="form.tg_enabled" true-value="1" false-value="0" />{{
+          t('admin.tgEnabled')
+        }}</label
+      >
+      <div class="fields">
+        <label
+          >{{ t('admin.tgBotToken')
+          }}<input
+            type="password"
+            autocomplete="new-password"
+            :disabled="form.token_env"
+            :placeholder="form.tg_bot_token_masked ? t('ui.secret') : ''"
+            v-model.trim="form.tg_bot_token"
+        /></label>
+        <label
+          >{{ t('admin.tgChatId') }}<input v-model.trim="form.tg_chat_id" :disabled="form.chat_env"
+        /></label>
+      </div>
+      <button type="button" class="outline" @click="test" :disabled="busy">
+        {{ t('admin.testConnection') }}
+      </button>
+    </section>
+    <button class="primary" :disabled="busy"><Save />{{ t('admin.saveSettings') }}</button>
+  </form>
+  <button class="outline" v-else @click="load">{{ t('ui.refresh') }}</button>
 </template>
-
 <script setup>
-import { ref, onMounted, reactive } from 'vue'
+import { ref, computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ElMessage } from 'element-plus'
+import { Settings2, Send, Save } from '@lucide/vue'
+import { useAppStore } from '../../stores/app'
 import api from '../../api'
-
-const { t } = useI18n()
-
-const saving = ref(false)
-const testingTG = ref(false)
-const tgTestResult = ref(null)
-
-const form = reactive({
-  site_name: '📷 Cloud Drive',
-  site_description: 'Free Image Hosting & Sharing Platform',
-  footer_text: 'Cloud Drive © 2024',
-  max_file_size: 50,
-  allow_anonymous_upload: '1',
-  allow_register: '0',
-  language: 'zh-CN',
-  github_url: ''
-})
-
-const tgForm = reactive({
-  tg_bot_token: '',
-  tg_chat_id: '',
-  tg_enabled: '0'
-})
-
-
-async function loadSettings() {
+const app = useAppStore(),
+  { t } = useI18n(),
+  form = ref(),
+  busy = ref(false)
+const fields = computed(() => [
+  ['site_name', t('admin.siteName')],
+  ['site_description', t('admin.siteDescription')],
+  ['footer_text', t('admin.footerText')],
+  ['github_url', 'GitHub URL'],
+])
+const flags = computed(() => [
+  ['allow_anonymous_upload', t('admin.allowAnonymous')],
+  ['allow_register', t('admin.allowRegister')],
+  ['default_private', t('upload.privateFile')],
+])
+async function load() {
   try {
-    const settings = await api.get('/admin/settings')
-    Object.keys(form).forEach(k => { if (settings[k] !== undefined) form[k] = settings[k] })
-    Object.keys(tgForm).forEach(k => { if (settings[k] !== undefined) tgForm[k] = settings[k] })
-  } catch (e) { console.error(e) }
-}
-
-async function saveSettings() {
-  saving.value = true
-  try {
-    await api.put('/admin/settings', { ...form, ...tgForm })
-    ElMessage.success(t('admin.saved'))
+    form.value = await api.get('/admin/settings')
   } catch (e) {
-    ElMessage.error(e?.error || 'Save failed')
-  } finally {
-    saving.value = false
+    app.error(e)
   }
 }
-
-async function testTelegram() {
-  if (!tgForm.tg_bot_token || !tgForm.tg_chat_id) {
-    ElMessage.warning('Please enter Bot Token and Chat ID')
-    return
-  }
-  testingTG.value = true
-  tgTestResult.value = null
+async function save() {
+  busy.value = true
   try {
-    // 测试前先保存TG设置，防止切换页面后丢失
-    await api.put('/admin/settings', { ...form, ...tgForm })
-    tgTestResult.value = await api.post('/admin/test-telegram', {
-      tg_bot_token: tgForm.tg_bot_token,
-      tg_chat_id: tgForm.tg_chat_id
-    })
-    if (tgTestResult.value.success) {
-      ElMessage.success('✅ TG 设置已保存，连接成功！')
-    }
+    await api.put('/admin/settings', form.value)
+    await Promise.all([load(), app.fetchSettings()])
+    app.notify(t('admin.saved'))
   } catch (e) {
-    tgTestResult.value = { success: false, error: e?.error || 'Connection failed' }
+    app.error(e)
   } finally {
-    testingTG.value = false
+    busy.value = false
   }
 }
-
-onMounted(loadSettings)
+async function test() {
+  busy.value = true
+  try {
+    const res = await api.post('/admin/test-telegram', form.value)
+    app.notify(t('admin.testSuccess') + res.bot.username)
+  } catch (e) {
+    app.error(e)
+  } finally {
+    busy.value = false
+  }
+}
+load()
 </script>
-
-<style scoped>
-.settings-card { padding: 28px; margin-bottom: 20px; }
-.settings-section-title { font-size: 1.1rem; margin-bottom: 8px; }
-.settings-desc { color: var(--text-tertiary); font-size: 0.85rem; margin-bottom: 20px; }
-.settings-form { max-width: 800px; }
-
-@media (max-width: 768px) {
-  .settings-card { padding: 16px !important; }
-  .settings-form { max-width: 100% !important; }
-  .settings-form .el-row { display: block !important; }
-  .settings-form .el-col { width: 100% !important; max-width: 100% !important; padding: 0 !important; }
-}
-</style>

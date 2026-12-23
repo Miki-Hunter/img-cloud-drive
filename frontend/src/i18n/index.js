@@ -1,3 +1,4 @@
+import { zh, en as uiEn } from './ui'
 import { createI18n } from 'vue-i18n'
 import zhCN from './zh-CN.js'
 import en from './en.js'
@@ -16,9 +17,9 @@ const i18n = createI18n({
   locale: getLocale(),
   fallbackLocale: 'zh-CN',
   messages: {
-    'zh-CN': zhCN,
-    'en': en
-  }
+    'zh-CN': { ...zhCN, ui: zh },
+    en: { ...en, ui: uiEn },
+  },
 })
 
 export default i18n
