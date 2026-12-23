@@ -11,6 +11,8 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
     TG_BOT_TOKEN: 'fake',
     TG_CHAT_ID: 'mock',
   }
+  const removals = []
+  let rejectDelete = true
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       modules: ['index', 'core', 'auth', 'management', 'files'].map((file) => ({
@@ -26,8 +28,16 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
         if (url.pathname.endsWith('/sendDocument'))
           return Response.json({
             ok: true,
-            result: { document: { file_id: 'original', thumbnail: { file_id: 'small' } } },
+            result: {
+              chat: { id: -12345 },
+              message_id: 67,
+              document: { file_id: 'original', thumbnail: { file_id: 'small' } },
+            },
           })
+        if (url.pathname.endsWith('/deleteMessage')) {
+          removals.push(Object.fromEntries(await req.formData()))
+          return Response.json({ ok: !rejectDelete, result: !rejectDelete })
+        }
         if (url.pathname.endsWith('/getFile'))
           return Response.json({
             ok: true,
@@ -95,5 +105,34 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
   assert.equal((await request('/files?admin=1', 'GET', null, 200, false)).pagination.total, 0)
   assert.equal((await request('/admin/files?visibility=private')).pagination.total, 1)
   assert.equal((await request('/admin/files/batch-delete', 'POST', { ids: [file.id] })).count, 1)
+  assert.equal(removals.length, 0)
+  const {
+    files: [second],
+  } = await request('/files/upload', 'POST', fd)
+  const del = '/admin/files/' + second.id + '?telegram=1'
+  const rootToken = token
+  token = (await request('/auth/admin/login', 'POST', { username: 'old', password: 'legacy-pass' }))
+    .token
+  await request(del, 'DELETE', null, 403)
+  token = rootToken
+  assert.equal(removals.length, 0)
+  await request(del, 'DELETE', null, 502)
+  assert.equal((await request('/files/' + second.id)).id, second.id)
+  assert.equal((await request('/files/' + second.id)).storage_path, undefined)
+  rejectDelete = false
+  assert.equal((await request(del, 'DELETE')).telegram_deleted, true)
+  assert.deepEqual(removals, [
+    { chat_id: '-12345', message_id: '67' },
+    { chat_id: '-12345', message_id: '67' },
+  ])
+  await request('/files/' + second.id, 'GET', null, 404)
+  const {
+    files: [legacy],
+  } = await request('/files/upload', 'POST', fd)
+  await db.prepare("UPDATE files SET storage_path='tg-thumb:small' WHERE id=?").bind(legacy.id).run()
+  assert.equal(await request('/files/' + legacy.id + '/thumbnail'), 'small')
+  await request('/admin/files/' + legacy.id + '?telegram=1', 'DELETE', null, 409)
+  await request('/admin/files/' + legacy.id, 'DELETE')
+  assert.equal(removals.length, 2)
   await request('/admin/folders/' + parent.id, 'DELETE')
 })

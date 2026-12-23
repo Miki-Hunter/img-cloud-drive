@@ -70,7 +70,7 @@ npx wrangler d1 execute cloud-drive-db --remote --file=cf-worker/schema.sql
 1. 通过 [BotFather](https://t.me/BotFather) 创建机器人，在目标私有频道或群组中授予必要的发送权限，记录 Token 和 Chat ID。
 2. 将两项配置放进环境变量或由超级管理员在「系统设置」中填写。点击「测试连接」会查询机器人和频道信息，不能证明机器人有发送权限。启用存储并保存，再实际上传一张小图验证。
 3. 设置页不会返回已有 Token 的明文。留空表示保留。换用另一个机器人前先确认历史文件仍可访问。对外部访问者分享网盘直链，不要分享 Telegram 文件 API 的 URL。
-4. 本地服务始终保留原文件，Telegram 同步失败时上传结果会标记失败。Pages 只有 Telegram 存储可用，未配置时返回 503，上传失败时返回 502。Telegram 已接收文件但数据库写入失败时，频道可能有孤立消息。删除网盘记录不会清理这些消息。
+4. 本地服务始终保留原文件，Telegram 同步失败时上传结果会标记失败。Pages 只有 Telegram 存储可用，未配置时返回 503，上传失败时返回 502。Telegram 已接收文件但数据库写入失败时，频道可能有孤立消息。默认删除网盘记录不会清理这些消息。对于新版上传的云端文件，超级管理员可以[显式清理对应消息](API.md#清理-telegram-副本)。
 
 [Telegram Bot API 的 getFile](https://core.telegram.org/bots/api#getfile) 限制下载大小为 20 MB，因此云端有效上限会被收紧至 20 MB。此限制不会自动压缩或迁移旧文件。本地上限为 50 MB。当前上传类型按请求声明的 MIME 判断，不包含病毒扫描。公开匿名上传时需配合流量限制和内容管理。
 

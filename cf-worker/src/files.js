@@ -44,6 +44,35 @@ export async function list(ctx) {
   return result
 }
 
+// Only use identifiers returned together by sendDocument, never client-supplied message IDs.
+function telegramLocation(path) {
+  if (path?.startsWith('tg-thumb:')) return { thumbnail: path.slice(9) }
+  if (!path?.startsWith('tg-msg:')) return {}
+  const [chat, message, thumbnail] = path.slice(7).split(':')
+  return { chat, message, thumbnail }
+}
+
+async function deleteTelegramCopy(ctx, fileId) {
+  superOnly(ctx.user)
+  check(!ctx.env.local, '仅支持云端文件', 409)
+  const file = await ctx.db.one('SELECT storage_path FROM files WHERE id=?', fileId)
+  check(file, '文件不存在', 404)
+  const { chat, message } = telegramLocation(file.storage_path)
+  check(
+    /^-?[1-9]\d*$/.test(chat) && /^[1-9]\d*$/.test(message),
+    '缺少 Telegram 消息定位信息，未删除',
+    409,
+  )
+  const token = (await settings(ctx)).tg_bot_token
+  check(token, '未配置 Telegram', 503)
+  const removed = await tg(
+    token,
+    'deleteMessage',
+    new URLSearchParams({ chat_id: chat, message_id: message }),
+  )
+  check(removed === true, 'Telegram 未确认删除，已保留网盘记录', 502)
+}
+
 export async function modify(ctx, match) {
   const { db, body, method, path, env } = ctx
   if (match?.[2] === 'rename') {
@@ -83,13 +112,18 @@ export async function modify(ctx, match) {
     )
     return { count: r.meta.changes }
   }
+  const deleteMessage = ctx.query.telegram === '1'
+  if (deleteMessage) {
+    check(method === 'DELETE', '仅支持单文件删除')
+    await deleteTelegramCopy(ctx, ids[0])
+  }
   const removed = await db.all(
     `DELETE FROM files WHERE id IN (${placeholders}) RETURNING storage_path`,
     ...ids,
   )
   if (method === 'DELETE') check(removed.length, '文件不存在', 404)
   const cleanup = env.local ? await env.local.remove(removed.map((f) => f.storage_path)) : 0
-  return { count: removed.length, cleanup }
+  return { count: removed.length, cleanup, telegram_deleted: deleteMessage }
 }
 
 const types = new Set([
@@ -177,7 +211,8 @@ export async function upload(ctx) {
     const ext = file.name.match(/\.[a-z0-9]{1,10}$/i)?.[0].toLowerCase() || ''
     const key = crypto.randomUUID() + ext
     let tgId = '',
-      thumbnailId = ''
+      thumbnailId = '',
+      messagePath = ''
     if (useTG) {
       const form = new FormData()
       form.set('chat_id', conf.tg_chat_id)
@@ -186,13 +221,17 @@ export async function upload(ctx) {
         const result = await tg(conf.tg_bot_token, 'sendDocument', form)
         tgId = result?.document?.file_id || ''
         thumbnailId = result?.document?.thumbnail?.file_id || ''
+        if (result?.chat?.id && result.message_id)
+          messagePath = `tg-msg:${result.chat.id}:${result.message_id}:${thumbnailId}`
       } catch (e) {
         if (!env.local) throw e
       }
     }
     check(env.local || tgId, '文件未保存至 Telegram', 502)
-    // D1 has no local file. Store the optional Telegram preview locator in storage_path.
-    const path = env.local ? env.local.pathOf(file) : thumbnailId ? 'tg-thumb:' + thumbnailId : ''
+    // D1 uses storage_path for the private Telegram locator. No schema migration is required.
+    const path = env.local
+      ? env.local.pathOf(file)
+      : messagePath || (thumbnailId ? 'tg-thumb:' + thumbnailId : '')
     const uid = user?.id || null
     queries.push(
       db.stmt(
@@ -261,7 +300,7 @@ export async function read(ctx, match) {
     if (local) return local
   }
   check(tg_file_id, '文件不可用', 404)
-  const thumb = kind === 'thumbnail' && storage_path?.startsWith('tg-thumb:') && storage_path.slice(9)
+  const thumb = kind === 'thumbnail' && telegramLocation(storage_path).thumbnail
   const tag = `"tg-${file.id}-${file.size}-${thumb ? 'small' : 'original'}"`
   headers.set('ETag', tag)
   if (!file.is_private && request.headers.get('If-None-Match') === tag)

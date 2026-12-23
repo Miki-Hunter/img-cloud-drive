@@ -50,6 +50,12 @@ curl 'http://127.0.0.1:3000/api/files?type=image&sort=created_at&order=desc&page
 | `GET /admin/settings`、`PUT /admin/settings` | 超级管理员读取或批量保存设置。开关值为字符串 `"1"` 或 `"0"` |
 | `POST /admin/test-telegram` | 超级管理员测试 `tg_bot_token` 和 `tg_chat_id`，不持久化输入 |
 
+### 清理 Telegram 副本
+
+默认删除只移除网盘记录与本地文件。云端超级管理员可以显式调用 `DELETE /api/admin/files/:id?telegram=1`，先删除上传时对应的 Telegram 消息，再移除网盘记录。成功返回 `telegram_deleted: true`。此操作不可撤销，仅支持升级后保存了消息定位信息的单个云端文件，不能指定任意频道或消息。上传日志保留。
+
+旧文件缺少定位信息时返回 409。若机器人没有权限、消息超过 [Telegram 删除时限](https://core.telegram.org/bots/api#deletemessage) 或 Telegram 未确认成功，网盘记录保留。Telegram 与 D1 无法跨服务原子提交，网络超时后应先核对两侧状态。
+
 ## 分页、筛选与批量变更
 
 列表支持 `page` 和 `page_size`，默认 1 和 24，每页最多 80 项。返回的 `pagination` 包含 `page`、`page_size`、`total` 和 `total_pages`。文件排序以 `id` 作为次级排序条件。
