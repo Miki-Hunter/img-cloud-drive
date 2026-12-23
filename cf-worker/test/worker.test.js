@@ -53,6 +53,7 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
             ok: true,
             result: { file_path: (await req.formData()).get('file_id') },
           })
+        if (url.pathname.endsWith('/small')) return new Response('RIFF1234WEBP')
         return new Response(url.pathname.split('/').at(-1))
       },
     }),
@@ -109,7 +110,9 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
   assert.equal((await request('/admin/logs')).logs[0].file_id, file.id)
   assert.equal((await request('/admin/dashboard')).totalFiles, 1)
   assert.equal(await request('/files/' + file.id + '/raw'), 'original')
-  assert.equal(await request('/files/' + file.id + '/thumbnail'), 'small')
+  const thumb = await mf.dispatchFetch('https://drive.example/api/files/' + file.id + '/thumbnail')
+  assert.equal(thumb.headers.get('content-type'), 'image/webp')
+  assert.equal(await thumb.text(), 'RIFF1234WEBP')
   await request('/admin/folders/' + parent.id + '/private', 'PUT', { is_private: true })
   await request('/files/' + file.id + '/raw', 'GET', null, 404, false)
   assert.equal((await request('/files?admin=1', 'GET', null, 200, false)).pagination.total, 0)
@@ -140,7 +143,7 @@ test('Worker + D1: bootstrap, legacy migration, Telegram, privacy and admin call
     files: [legacy],
   } = await request('/files/upload', 'POST', fd)
   await db.prepare("UPDATE files SET storage_path='tg-thumb:small' WHERE id=?").bind(legacy.id).run()
-  assert.equal(await request('/files/' + legacy.id + '/thumbnail'), 'small')
+  assert.equal(await request('/files/' + legacy.id + '/thumbnail'), 'RIFF1234WEBP')
   await request('/admin/files/' + legacy.id + '?telegram=1', 'DELETE', null, 409)
   await request('/admin/files/' + legacy.id, 'DELETE')
   assert.equal(removals.length, 2)

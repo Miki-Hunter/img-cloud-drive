@@ -291,6 +291,16 @@ export async function upload(ctx) {
   }
 }
 
+// Telegram may label a WebP preview as .jpg and serve it as application/octet-stream.
+// Only inspect Telegram-generated thumbnails. Original files are streamed unchanged.
+function thumbnailType(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  const signature = String.fromCharCode(...bytes.subarray(0, 12))
+  if (signature.startsWith('RIFF') && signature.slice(8) === 'WEBP') return 'image/webp'
+  if (signature.startsWith('\x89PNG\r\n\x1a\n')) return 'image/png'
+  return 'application/octet-stream'
+}
+
 export async function read(ctx, match) {
   const { user, db, env, origin, request } = ctx
   const kind = match[2]
@@ -314,7 +324,7 @@ export async function read(ctx, match) {
   }
   check(tg_file_id, '文件不可用', 404)
   const thumb = kind === 'thumbnail' && telegramLocation(storage_path).thumbnail
-  const tag = `"tg-${file.id}-${file.size}-${thumb ? 'small' : 'original'}"`
+  const tag = `"tg-${file.id}-${file.size}-${thumb ? 'thumb2' : 'original'}"`
   headers.set('ETag', tag)
   if (!file.is_private && request.headers.get('If-None-Match') === tag)
     return new Response(null, { status: 304, headers })
@@ -323,14 +333,19 @@ export async function read(ctx, match) {
   check(token, '未配置 Telegram', 503)
   const getInfo = (file_id) => tg(token, 'getFile', new URLSearchParams({ file_id }))
   let info = thumb && (await getInfo(thumb).catch(() => null))
-  if (info?.file_path) headers.set('Content-Type', 'image/jpeg')
-  else info = await getInfo(tg_file_id)
+  const preview = !!info?.file_path
+  if (!preview) info = await getInfo(tg_file_id)
   check(info.file_path, '文件不可用', 502)
   const remote = await fetch(`https://api.telegram.org/file/bot${token}/${info.file_path}`, {
     signal: AbortSignal.timeout(60000),
-    headers: request.headers.has('Range') ? { Range: request.headers.get('Range') } : {},
+    headers: !preview && request.headers.has('Range') ? { Range: request.headers.get('Range') } : {},
   })
   check(remote.ok, 'Telegram 文件读取失败', 502)
+  if (preview) {
+    const bytes = new Uint8Array(await remote.arrayBuffer())
+    headers.set('Content-Type', thumbnailType(bytes))
+    return new Response(bytes, { headers })
+  }
   for (const key of ['Content-Range', 'Accept-Ranges'])
     if (remote.headers.has(key)) headers.set(key, remote.headers.get(key))
   return new Response(remote.body, { status: remote.status, headers })
